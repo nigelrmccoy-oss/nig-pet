@@ -90,8 +90,8 @@ function die(slot: Slot, p: PetState, cause: string): void {
 const mistake = (p: PetState, kind: CallKind): void => { if (kind === 'discipline') p.disc++; else p.care++; };
 
 function chooseCall(slot: Slot, p: PetState): CallKind | null {
-  if (p.asleep) return p.lightOn && !p.lightMiss ? 'sleep' : null;
   if (p.sick) return 'sick';
+  if (p.asleep) return p.lightOn && !p.lightMiss ? 'sleep' : null;
   if (p.hunger === 0) return 'hunger';
   if (p.happy === 0) return 'happy';
   if (p.hunger > 0 && p.happy > 0 && rand(slot) < 0.004) return 'discipline';
@@ -124,14 +124,16 @@ function stepPet(slot: Slot, p: PetState, v: Version): void {
     if (!p.sick && rand(slot) < 0.0015 * p.poops + (p.snacks > 4 ? 0.003 : 0)) { p.sick = true; p.meds = 0; logEvent(slot, `${p.name} feels sick.`); }
   }
   p.zeroT = p.hunger === 0 && !p.asleep ? p.zeroT + 1 : 0;
-  p.sickT = p.sick ? p.sickT + 1 : 0;
+  p.sickT = p.sick && !p.asleep ? p.sickT + 1 : (p.sick ? p.sickT : 0);
 
   if (p.call) {
     if (callSatisfied(p, p.call.kind)) p.call = null;
     else if (++p.call.since >= CALL_WINDOW) {
-      mistake(p, p.call.kind);
-      if (p.call.kind === 'sleep') p.lightMiss = true;
-      logEvent(slot, `${p.name} was ignored (${p.call.kind}).`);
+      if (p.call.kind !== 'sick' || !p.asleep) {
+        mistake(p, p.call.kind);
+        if (p.call.kind === 'sleep') p.lightMiss = true;
+        logEvent(slot, `${p.name} was ignored (${p.call.kind}).`);
+      }
       p.cooldown = 30;
       p.call = null;
     }

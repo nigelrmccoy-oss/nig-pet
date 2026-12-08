@@ -42,6 +42,13 @@ describe('care logic', () => {
     advance(s, 20); expect(p.care).toBe(1); advance(s, 120); expect(p.care).toBe(1);
     expect(inSleepWindow(23, [22, 8])).toBe(true); expect(inSleepWindow(12, [22, 8])).toBe(false);
   });
+  it('sick pet can be treated while asleep and sickT does not advance during sleep', () => {
+    const s = mk(); hatch(s); const p = activePet(s); s.clock = 21 * 60 + 50; p.sick = true; p.meds = 0;
+    const sickTBefore = p.sickT; advance(s, 10); expect(p.asleep).toBe(true); expect(p.call?.kind).toBe('sick');
+    expect(giveMedicine(p)).toBe('ok'); expect(p.meds).toBe(1); expect(p.sickT).toBe(sickTBefore);
+    advance(s, 500); expect(p.stage).toBe('child'); expect(p.sickT).toBe(sickTBefore); // still asleep
+    advance(s, 100); expect(p.sickT).toBeGreaterThan(sickTBefore); // awake now
+  });
   it('neglect eventually kills the pet', () => {
     const s = mk(); hatch(s); advance(s, 3000); expect(activePet(s).stage).toBe('dead');
   });
