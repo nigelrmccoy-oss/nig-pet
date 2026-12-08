@@ -27,7 +27,7 @@ export class Device3D {
     this.scene.add(this.root, new THREE.HemisphereLight('#fff1e8', '#4a3a6a', 1.5));
     const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(2, 4, 6); this.scene.add(key);
     const rim = new THREE.DirectionalLight('#ff9ec0', 1.6); rim.position.set(-4, 2, -3); this.scene.add(rim);
-    this.texture = new THREE.CanvasTexture(lcd); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 4;
+    this.texture = new THREE.CanvasTexture(lcd); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 4; this.texture.flipY = false; this.texture.needsUpdate = true;
     canvas.addEventListener('pointerdown', (e) => this.pointerDown(e));
     addEventListener('pointerup', () => this.pointerUp());
     canvas.addEventListener('pointermove', (e) => this.pointerMove(e));
