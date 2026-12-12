@@ -59,10 +59,10 @@ describe('care logic', () => {
 
 describe('evolution', () => {
   it('child splits on care mistakes and adults on discipline', () => {
-    const v = getVersion('gen1'); const s = mk(); const p = activePet(s);
-    p.speciesId = 'bloop'; p.care = 1; expect(nextSpecies(v, p)).toBe('dotty'); p.care = 3; expect(nextSpecies(v, p)).toBe('smudge');
-    p.speciesId = 'dotty'; p.care = 0; p.disc = 0; expect(nextSpecies(v, p)).toBe('gumdrop');
-    p.disc = 3; expect(nextSpecies(v, p)).toBe('plumpkin'); p.care = 4; expect(nextSpecies(v, p)).toBe('scruff');
+    const s = mk(); const p = activePet(s);
+    p.speciesId = 'bloop'; p.care = 1; expect(nextSpecies(getVersion('gen1'), p)).toBe('dotty'); p.care = 3; expect(nextSpecies(getVersion('gen1'), p)).toBe('smudge');
+    p.speciesId = 'dotty'; p.care = 0; p.disc = 0; expect(nextSpecies(getVersion('gen1'), p)).toBe('gumdrop');
+    p.disc = 3; expect(nextSpecies(getVersion('gen1'), p)).toBe('plumpkin'); p.care = 4; expect(nextSpecies(getVersion('gen1'), p)).toBe('scruff');
   });
   it('gen2 secret needs perfect care; gen3 secret needs wins', () => {
     const p2 = activePet(mk('gen2')); p2.speciesId = 'sprig'; expect(nextSpecies(getVersion('gen2'), p2)).toBe('sage');

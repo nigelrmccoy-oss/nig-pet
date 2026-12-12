@@ -68,14 +68,14 @@ export function nextSpecies(v: Version, p: PetState): string | null {
 }
 const NEXT_STAGE: Record<Stage, Stage> = { egg: 'baby', baby: 'child', child: 'teen', teen: 'adult', adult: 'dead', dead: 'dead' };
 
-function evolve(slot: Slot, p: PetState, v: Version): void {
+function evolve(slot: Slot, p: PetState, v: Version, away?: boolean): void {
   if (p.stage === 'egg') {
     p.stage = 'baby'; p.stageMin = 0; p.weight = stageSpec(v, 'baby').baseWeight;
     logEvent(slot, `${p.name} hatched!`); return;
   }
   if (p.stage === 'adult') { die(slot, p, 'old age'); return; }
   const to = nextSpecies(v, p);
-  if (!to) return;
+  if (!to || away) return;
   p.evolvedFrom.push(p.speciesId);
   p.speciesId = to; p.stage = NEXT_STAGE[p.stage]; p.stageMin = 0;
   p.weight = Math.max(p.weight, stageSpec(v, p.stage).baseWeight);
@@ -107,10 +107,10 @@ function callSatisfied(p: PetState, kind: CallKind): boolean {
   }
 }
 
-function stepPet(slot: Slot, p: PetState, v: Version): void {
+function stepPet(slot: Slot, p: PetState, v: Version, away?: boolean): void {
   if (p.stage === 'dead') return;
   p.stageMin++;
-  if (p.stage === 'egg') { if (p.stageMin >= stageSpec(v, 'egg').minutes) evolve(slot, p, v); return; }
+  if (p.stage === 'egg') { if (p.stageMin >= stageSpec(v, 'egg').minutes) evolve(slot, p, v, away); return; }
   p.ageMin++;
   const spec = stageSpec(v, p.stage);
   const wantSleep = inSleepWindow(hourOf(slot.clock), spec.sleep);
@@ -121,7 +121,7 @@ function stepPet(slot: Slot, p: PetState, v: Version): void {
     if (++p.hungerT >= spec.hungerEvery) { p.hungerT = 0; p.hunger = Math.max(0, p.hunger - 1); }
     if (++p.happyT >= spec.happyEvery) { p.happyT = 0; p.happy = Math.max(0, p.happy - 1); }
     if (++p.poopT >= spec.poopEvery) { p.poopT = 0; p.poops = Math.min(4, p.poops + 1); }
-    if (!p.sick && rand(slot) < 0.0015 * p.poops + (p.snacks > 4 ? 0.003 : 0)) { p.sick = true; p.meds = 0; logEvent(slot, `${p.name} feels sick.`); }
+    if (!away && !p.sick && rand(slot) < 0.0015 * p.poops + (p.snacks > 4 ? 0.003 : 0)) { p.sick = true; p.meds = 0; logEvent(slot, `${p.name} feels sick.`); }
   }
   p.zeroT = p.hunger === 0 && !p.asleep ? p.zeroT + 1 : 0;
   p.sickT = p.sick && !p.asleep ? p.sickT + 1 : (p.sick ? p.sickT : 0);
@@ -130,7 +130,7 @@ function stepPet(slot: Slot, p: PetState, v: Version): void {
     if (callSatisfied(p, p.call.kind)) p.call = null;
     else if (++p.call.since >= CALL_WINDOW) {
       if (p.call.kind !== 'sick' || !p.asleep) {
-        mistake(p, p.call.kind);
+        if (!away) mistake(p, p.call.kind);
         if (p.call.kind === 'sleep') p.lightMiss = true;
         logEvent(slot, `${p.name} was ignored (${p.call.kind}).`);
       }
@@ -143,24 +143,28 @@ function stepPet(slot: Slot, p: PetState, v: Version): void {
     if (k) p.call = { kind: k, since: 0 };
   }
 
-  if (p.sickT >= 360) die(slot, p, 'illness');
-  else if (p.zeroT >= 720) die(slot, p, 'starvation');
-  else if (p.stageMin >= spec.minutes) evolve(slot, p, v);
+  if (!away) {
+    if (p.sickT >= 360) die(slot, p, 'illness');
+    else if (p.zeroT >= 720) die(slot, p, 'starvation');
+  }
+  if (p.stageMin >= spec.minutes) evolve(slot, p, v, away);
 }
 
 /** Advance the whole slot by whole game minutes. */
-export function advance(slot: Slot, minutes: number): void {
+export function advance(slot: Slot, minutes: number, opts?: { away?: boolean }): void {
   const v = getVersion(slot.versionId);
+  const away = opts?.away;
   for (let i = 0; i < minutes; i++) {
     slot.clock = (slot.clock + 1) % 1440;
-    for (const p of slot.pets) stepPet(slot, p, v);
+    for (const p of slot.pets) stepPet(slot, p, v, away);
   }
 }
 
 export interface SyncResult { advanced: number; capped: boolean; skipped: boolean }
 /**
  * Bring a slot up to `now`. Real time maps to game minutes (x30 when `fast`). Elapsed time is capped per
- * version so the pet survives a long absence; when paused, time is simply not counted.
+ * version so the pet survives a long absence; when paused, time is simply not counted. For absences longer
+ * than 15 minutes, pets are kept alive and healthy during the catch-up (away mode).
  */
 export function syncSlot(slot: Slot, now: number): SyncResult {
   const v = getVersion(slot.versionId);
@@ -169,8 +173,8 @@ export function syncSlot(slot: Slot, now: number): SyncResult {
   const elapsed = Math.max(0, now - slot.lastTick) / 60000 * speed;
   const whole = Math.floor(elapsed);
   if (whole <= 0) return { advanced: 0, capped: false, skipped: false };
-  if (whole > v.capMinutes) { advance(slot, v.capMinutes); slot.lastTick = now; return { advanced: v.capMinutes, capped: true, skipped: false }; }
-  advance(slot, whole);
+  if (whole > v.capMinutes) { advance(slot, v.capMinutes, { away: whole > 15 }); slot.lastTick = now; return { advanced: v.capMinutes, capped: true, skipped: false }; }
+  advance(slot, whole, { away: whole > 15 });
   slot.lastTick += (whole / speed) * 60000;
   return { advanced: whole, capped: false, skipped: false };
 }
