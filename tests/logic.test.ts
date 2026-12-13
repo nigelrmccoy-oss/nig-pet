@@ -25,6 +25,13 @@ describe('care logic', () => {
     const s = mk(); hatch(s); const p = activePet(s); p.happy = 1; const w = p.weight;
     expect(feedSnack(s, p)).toBe('ok'); expect(p.happy).toBe(2); expect(p.weight).toBe(w + 2);
   });
+  it('resets snacks at midnight but not before', () => {
+    const s = mk(); hatch(s); const p = activePet(s); s.clock = 23 * 60 + 50;
+    for (let i = 0; i < 6; i++) { p.happy = 0; p.sick = false; expect(feedSnack(s, p)).toBe('ok'); }
+    expect(p.snacks).toBe(6);
+    advance(s, 5); expect(s.clock).toBe(23 * 60 + 55); expect(p.snacks).toBe(6);
+    advance(s, 10); expect(s.clock).toBe(5); expect(p.snacks).toBe(0);
+  });
   it('discipline only counts when it was asked for', () => {
     const s = mk(); hatch(s); const p = activePet(s); p.happy = 3;
     expect(scold(p)).toBe('refused'); expect(p.happy).toBe(2);

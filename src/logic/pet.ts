@@ -156,6 +156,7 @@ export function advance(slot: Slot, minutes: number, opts?: { away?: boolean }):
   const away = opts?.away;
   for (let i = 0; i < minutes; i++) {
     slot.clock = (slot.clock + 1) % 1440;
+    if (slot.clock === 0) for (const p of slot.pets) p.snacks = 0;
     for (const p of slot.pets) stepPet(slot, p, v, away);
   }
 }
