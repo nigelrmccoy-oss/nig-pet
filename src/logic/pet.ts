@@ -55,16 +55,18 @@ function logEvent(slot: Slot, msg: string): void {
   if (slot.log.length > 40) slot.log.splice(0, slot.log.length - 40);
 }
 
-export function matchesRule(rule: EvoRule, p: PetState): boolean {
+export function matchesRule(rule: EvoRule, p: PetState, v: Version): boolean {
   const w = rule.when;
-  return (w.careMax === undefined || p.care <= w.careMax) && (w.careMin === undefined || p.care >= w.careMin)
-    && (w.discMax === undefined || p.disc <= w.discMax) && (w.discMin === undefined || p.disc >= w.discMin)
+  const effDisc = Math.max(0, p.disc - Math.floor(p.discipline / 50));
+  const effCare = p.weight >= 2 * stageSpec(v, p.stage).baseWeight ? p.care + 1 : p.care;
+  return (w.careMax === undefined || effCare <= w.careMax) && (w.careMin === undefined || effCare >= w.careMin)
+    && (w.discMax === undefined || effDisc <= w.discMax) && (w.discMin === undefined || effDisc >= w.discMin)
     && (w.winsMin === undefined || p.wins >= w.winsMin);
 }
 export function nextSpecies(v: Version, p: PetState): string | null {
   const rules = v.evo[p.speciesId];
   if (!rules) return null;
-  return rules.find((r) => matchesRule(r, p))?.to ?? null;
+  return rules.find((r) => matchesRule(r, p, v))?.to ?? null;
 }
 const NEXT_STAGE: Record<Stage, Stage> = { egg: 'baby', baby: 'child', child: 'teen', teen: 'adult', adult: 'dead', dead: 'dead' };
 
@@ -79,7 +81,7 @@ function evolve(slot: Slot, p: PetState, v: Version, away?: boolean): void {
   p.evolvedFrom.push(p.speciesId);
   p.speciesId = to; p.stage = NEXT_STAGE[p.stage]; p.stageMin = 0;
   p.weight = Math.max(p.weight, stageSpec(v, p.stage).baseWeight);
-  if (p.stage === 'adult') { p.care = 0; p.disc = 0; }
+  if (p.stage === 'child' || p.stage === 'adult') { p.care = 0; p.disc = 0; }
   logEvent(slot, `${p.name} evolved into ${getSpecies(v, to).name}!`);
 }
 function die(slot: Slot, p: PetState, cause: string): void {

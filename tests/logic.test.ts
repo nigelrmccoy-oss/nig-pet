@@ -46,7 +46,7 @@ describe('care logic', () => {
   it('sleeps at night and lights left on cost a care mistake', () => {
     const s = mk(); hatch(s); const p = activePet(s); s.clock = 21 * 60 + 30; p.hunger = 4; p.happy = 4;
     advance(s, 10); expect(p.asleep).toBe(true); expect(p.call?.kind).toBe('sleep');
-    advance(s, 20); expect(p.care).toBe(1); advance(s, 120); expect(p.care).toBe(1);
+    advance(s, 20); expect(p.care).toBe(1); advance(s, 20); expect(p.care).toBe(1); // still baby: only one mistake for the same night
     expect(inSleepWindow(23, [22, 8])).toBe(true); expect(inSleepWindow(12, [22, 8])).toBe(false);
   });
   it('sick pet can be treated while asleep and sickT does not advance during sleep', () => {
@@ -80,6 +80,21 @@ describe('evolution', () => {
     const s = mk(); const p = activePet(s); advance(s, 5);
     for (let m = 0; m < 6000 && p.stage !== 'adult'; m++) { if (m % 5 === 0) { p.hunger = 4; p.happy = 4; p.poops = 0; p.sick = false; p.call = null; if (p.asleep) p.lightOn = false; } advance(s, 1); }
     expect(p.stage).toBe('adult'); expect(p.evolvedFrom.length).toBe(3);
+  });
+  it('baby mistakes do not affect child -> teen branch', () => {
+    const s = mk(); const p = activePet(s); p.stage = 'baby'; p.speciesId = 'pip'; p.care = 3; p.stageMin = 59;
+    advance(s, 1); expect(p.stage).toBe('child'); expect(p.speciesId).toBe('bloop'); expect(p.care).toBe(0);
+    p.care = 1; expect(nextSpecies(getVersion('gen1'), p)).toBe('dotty');
+  });
+  it('discipline bar cancels discipline mistakes', () => {
+    const s = mk(); const p = activePet(s); p.stage = 'teen'; p.speciesId = 'dotty'; p.care = 0; p.disc = 3; p.weight = 20;
+    expect(nextSpecies(getVersion('gen1'), p)).toBe('plumpkin');
+    p.discipline = 100; expect(nextSpecies(getVersion('gen1'), p)).toBe('gumdrop');
+  });
+  it('overweight teen with low care mistakes takes care >= 3 branch', () => {
+    const s = mk(); const p = activePet(s); p.stage = 'teen'; p.speciesId = 'dotty'; p.care = 2; p.disc = 0; p.weight = 20;
+    expect(nextSpecies(getVersion('gen1'), p)).toBe('gumdrop');
+    p.weight = 40; expect(nextSpecies(getVersion('gen1'), p)).toBe('grumble');
   });
   it('every version has data for all stages and valid rules', () => {
     for (const v of VERSIONS) {
