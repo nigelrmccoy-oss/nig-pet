@@ -138,3 +138,23 @@ describe('saves', () => {
     expect(s.importAll(JSON.stringify({ format: 'nig-pet-save', saves: [{ v: 1 }, 5] }))).toBe(0);
   });
 });
+
+describe('away mode', () => {
+  it('away mode keeps pets alive and healthy during long absences', () => {
+    for (const v of ['gen1', 'gen2', 'gen3']) {
+      // Baby case
+      const s = mk(v); hatch(s); const p = activePet(s);
+      p.hunger = 4; p.happy = 4; p.poops = 0; p.sick = false;
+      const care0 = p.care; const disc0 = p.disc;
+      syncSlot(s, s.lastTick + 12 * 60 * 60000);
+      expect(p.stage).not.toBe('dead'); expect(p.sick).toBe(false); expect(p.care).toBe(care0); expect(p.disc).toBe(disc0);
+
+      // Child case
+      p.stage = 'child'; p.stageMin = 0;
+      p.hunger = 4; p.happy = 4; p.poops = 0; p.sick = false;
+      const care1 = p.care; const disc1 = p.disc;
+      syncSlot(s, s.lastTick + 12 * 60 * 60000);
+      expect(p.stage).not.toBe('dead'); expect(p.sick).toBe(false); expect(p.care).toBe(care1); expect(p.disc).toBe(disc1);
+    }
+  });
+});
