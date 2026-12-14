@@ -70,7 +70,7 @@ export function nextSpecies(v: Version, p: PetState): string | null {
 }
 const NEXT_STAGE: Record<Stage, Stage> = { egg: 'baby', baby: 'child', child: 'teen', teen: 'adult', adult: 'dead', dead: 'dead' };
 
-function evolve(slot: Slot, p: PetState, v: Version, away?: boolean): void {
+function evolve(slot: Slot, p: PetState, v: Version, away: boolean = false): void {
   if (p.stage === 'egg') {
     p.stage = 'baby'; p.stageMin = 0; p.weight = stageSpec(v, 'baby').baseWeight;
     logEvent(slot, `${p.name} hatched!`); return;
