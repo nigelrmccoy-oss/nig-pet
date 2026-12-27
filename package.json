@@ -1,6 +1,6 @@
 {
   "name": "nig-pet",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Original egg-shaped virtual pet handheld in 3D (Vite + TypeScript + Three.js). Not affiliated with any toy maker.",
   "license": "MIT",
