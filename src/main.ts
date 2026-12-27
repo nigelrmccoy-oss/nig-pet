@@ -22,6 +22,37 @@ function press(b: Btn): void { if (!current) return; dev3.pressButton(b); curren
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const ago = (ms: number): string => { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 2880 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
 
+/**
+ * Gamepad support (standard mapping): face buttons and D-pad -> pet A/B/C.
+ * Edge-triggered: a press fires once, and holding the button does not repeat.
+ *   Gamepad A (0) or D-pad left (14)  -> A (select)
+ *   Gamepad X (2), D-pad up (12) or D-pad right (15) -> B (confirm)
+ *   Gamepad B (1) or D-pad down (13) -> C (cancel)
+ */
+const PAD_MAP: Array<[number, Btn]> = [[0, 'A'], [14, 'A'], [2, 'B'], [12, 'B'], [15, 'B'], [1, 'C'], [13, 'C']];
+const padPrev = new Map<number, boolean[]>();
+function pollGamepads(): void {
+  const pads = navigator.getGamepads?.() ?? [];
+  const seen = new Set<number>();
+  for (const pad of pads) {
+    if (!pad) continue;
+    seen.add(pad.index);
+    const prev = padPrev.get(pad.index) ?? [];
+    const now: boolean[] = [];
+    const fired = new Set<Btn>();
+    for (const [i, btn] of PAD_MAP) {
+      const b = pad.buttons[i];
+      const down = !!b && (b.pressed || b.value > 0.5);
+      now[i] = down;
+      if (down && !prev[i]) fired.add(btn);
+    }
+    padPrev.set(pad.index, now);
+    for (const btn of ['A', 'B', 'C'] as Btn[]) if (fired.has(btn)) press(btn);
+  }
+  for (const idx of [...padPrev.keys()]) if (!seen.has(idx)) padPrev.delete(idx);
+}
+addEventListener('gamepaddisconnected', (e) => padPrev.delete(e.gamepad.index));
+
 addEventListener('keydown', (e) => { if ((e.target as HTMLElement).tagName === 'INPUT') return; const k = e.key.toUpperCase(); if (k === 'A' || k === 'B' || k === 'C') { e.preventDefault(); press(k); } });
 
 function showMenu(): void {
@@ -90,6 +121,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveN
 let lastSync = 0, lastSave = 0, lastPanel = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame);
+  pollGamepads();
   bg.tick(now);
   if (current) {
     if (now - lastSync > 1000) { lastSync = now; syncSlot(current.slot, Date.now()); }

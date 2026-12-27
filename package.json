@@ -1,6 +1,6 @@
 {
   "name": "nig-pet",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Original egg-shaped virtual pet handheld in 3D (Vite + TypeScript + Three.js). Not affiliated with any toy maker.",
   "license": "MIT",
@@ -12,6 +12,13 @@
     "test": "vitest run",
     "model": "blender --background --python scripts/make-handheld.py"
   },
-  "dependencies": { "three": "^0.170.0" },
-  "devDependencies": { "@types/three": "^0.170.0", "typescript": "~5.6.3", "vite": "^6.0.0", "vitest": "^2.1.8" }
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.8"
+  }
 }
